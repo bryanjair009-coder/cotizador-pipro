@@ -612,6 +612,9 @@ hr{border:none;border-top:1.5px solid var(--gd-border);margin:16px 0;}
       <div class="cat-btn" id="cat-general"    onclick="setCatMat('general')">
         <span class="cat-icon">📦</span> Materiales Generales
       </div>
+      <div class="cat-btn" id="cat-consumo"    onclick="setCatMat('consumo')">
+        <span class="cat-icon">📈</span> Estudio de consumo de aire
+      </div>
     </div>
     <div id="cat-nota" style="margin-top:8px;font-size:.78rem;color:var(--gd-text-mute);display:none;"></div>
   </div>
@@ -2414,6 +2417,22 @@ const CAT_TEXTS = {
       'Compromiso con la satisfacción total del cliente en cada entrega.',
     ],
   },
+  // Servicio, no material: el asunto no dice «con/sin instalación».
+  consumo: {
+    label: 'Estudio de consumo de aire',
+    asunto_ip: ['Cotización de estudio de consumo', 'de aire comprimido en sitio.'],
+    asunto_it: ['Cotización de estudio de consumo', 'de aire comprimido.'],
+    intro: (is_ip, desc) => `Por este medio le informo el alcance y costo del estudio de consumo de aire comprimido${desc ? ', ' + desc + ',' : ''} de acuerdo con la información proporcionada por el cliente.`,
+    obj_intro: 'Conocer el comportamiento real de la demanda de aire comprimido de la planta mediante la medición en sitio del flujo, la presión y el consumo eléctrico de los compresores durante un periodo representativo de operación. El estudio permite:',
+    obj_bullets: [
+      'Obtener el perfil de demanda de aire (CFM) por hora y por turno, identificando picos, valles y consumo en tiempos sin producción.',
+      'Registrar la presión de operación y la potencia de cada compresor para determinar su eficiencia específica (kW/100 CFM).',
+      'Determinar si la capacidad instalada es adecuada, insuficiente o está sobrada respecto a la demanda real de la planta.',
+      'Detectar oportunidades de ahorro de energía: ajuste de presión, secuenciación de compresores, almacenamiento y control de fugas.',
+      'Estimar el costo anual de generación del aire comprimido y el ahorro alcanzable con cada recomendación.',
+      'Entregar un reporte técnico con gráficas, conclusiones y recomendaciones para la toma de decisiones.',
+    ],
+  },
 };
 
 // ── STATE ─────────────────────────────────────────────────────────────────────
@@ -2854,7 +2873,7 @@ function setTipo(t) {
 function setCatMat(cat) {
   state.catMat = cat;
   // Actualizar chips visuales
-  ['pipro','electrico','acero','pvc','general'].forEach(c => {
+  ['pipro','electrico','acero','pvc','general','consumo'].forEach(c => {
     const btn = el('cat-' + c);
     if (btn) btn.classList.toggle('selected', c === cat);
   });
