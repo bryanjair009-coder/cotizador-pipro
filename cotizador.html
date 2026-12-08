@@ -9770,7 +9770,11 @@ async function loadMateriales() {
     }
   } catch(e) {}
 
-  // 3. Sin localStorage tampoco → bundled como último recurso (modo offline puro)
+  // 3. Sin localStorage tampoco → bundled como último recurso (modo offline puro).
+  //    materiales.js es público y ya NO trae costos de compra (auditoría
+  //    2026-12): este catálogo no debe subirse nunca a Supabase, porque
+  //    filaMaterial() mandaría costo vacío y borraría los costos guardados.
+  state.catalogoSinCostos = true;
   state.materiales = (window.MATERIALES_DB || []).map(m => ({
     descripcion:   m.descripcion,
     numero_parte:  m.numero_parte,
@@ -9787,6 +9791,9 @@ async function loadMateriales() {
 async function saveMateriales() {
   try { localStorage.setItem('pipro_materiales', JSON.stringify(state.materiales)); } catch(e) {}
   if (!window.SB || !window.SB.configured) return;
+  if (state.catalogoSinCostos) {
+    throw new Error('El catálogo se cargó del respaldo sin costos (sin conexión con el servidor). Recarga la página antes de editar.');
+  }
   // filaMaterial y no tres columnas: ver «Trampa de PostgREST» en CLAUDE.md
   await window.SB.upsert('materiales', state.materiales.map(filaMaterial), 'numero_parte');
 }

@@ -26,7 +26,7 @@ const MAX_VUELTAS   = 4;      // tope de reanudaciones por pause_turn
 const TOP_N         = 3;      // distribuidores más caros que se promedian
 
 export default async function handler(req, res) {
-  const s = proteger(req, res);
+  const s = await proteger(req, res);
   if (!s) return;
 
   /* Apagado por omisión: no se gasta un solo token hasta que alguien lo

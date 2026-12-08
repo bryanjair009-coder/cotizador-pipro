@@ -13,11 +13,16 @@ import { proteger, rateLimit, leerJSON } from './_lib/guard.js';
 import { areaDe, areaValida, esAdminDeArea, folioVisiblePara, TABLAS_POR_AREA } from './_lib/areas.js';
 
 // ── Lista blanca: tabla → operación → rol mínimo ──────────────────────────────
+/* `oficina` = quien cotiza (`admin` y `usuario`). Auditoría 2026-12: estas
+   cuatro tablas decían `todos`, y con eso un técnico o el personal de
+   Servicio —que sólo manejan incidencias— podían leer sueldos, utilidades y
+   costos de compra, cambiar clientes y borrar requisiciones con una petición
+   directa. Ninguna pantalla de esos roles las usa. */
 const PERMISOS = {
-  materiales:    { select: 'todos', upsert: 'admin', delete: 'admin' },
-  clientes:      { select: 'todos', upsert: 'todos', delete: 'admin' },
-  requisiciones: { select: 'todos', upsert: 'todos', delete: 'todos' },
-  meta:          { select: 'todos', upsert: 'mixto', delete: 'admin' },
+  materiales:    { select: 'oficina', upsert: 'admin',   delete: 'admin' },
+  clientes:      { select: 'oficina', upsert: 'oficina', delete: 'admin' },
+  requisiciones: { select: 'oficina', upsert: 'oficina', delete: 'oficina' },
+  meta:          { select: 'oficina', upsert: 'mixto',   delete: 'admin' },
   bitacora:      { select: 'admin' },
   /* Quién da de alta una empresa con proyecto activo: el administrador de su
      área (`admin` en Ingeniería, `admin_servicio` en Servicio). Leerlas sí
@@ -96,6 +101,7 @@ export function sanearQuery(qs) {
    `admin_area`, al que manda en su área, que puede ser el de Servicio. */
 function permitido(rol, exigido) {
   if (exigido === 'todos') return true;
+  if (exigido === 'oficina') return rol === 'admin' || rol === 'usuario';
   if (exigido === 'admin') return rol === 'admin';
   if (exigido === 'admin_area') return esAdminDeArea(rol);
   return false;
@@ -167,7 +173,7 @@ function añadirFiltro(qs, extra) {
 }
 
 export default async function handler(req, res) {
-  const s = proteger(req, res);
+  const s = await proteger(req, res);
   if (!s) return;
 
   if (!rateLimit(req, { max: 240, windowMs: 60_000, key: 'db' })) {
@@ -186,6 +192,9 @@ export default async function handler(req, res) {
 
     // `meta` mixto: las claves de utilidades exigen administrador
     if (exigido === 'mixto') {
+      if (!permitido(s.r, 'oficina')) {
+        return res.status(403).json({ error: 'No tienes permisos para esta operación.', code: 'SIN_PERMISO' });
+      }
       const filas = Array.isArray(data) ? data : [data];
       const tocaAdmin = filas.some(f => META_ADMIN.has(f?.key));
       if (tocaAdmin && s.r !== 'admin') {
@@ -236,6 +245,20 @@ export default async function handler(req, res) {
            OJO: sólo para las tablas que tienen esa columna. Aplicarlo a
            todas metía un `usuario` inexistente en `proyectos`, `materiales`
            o `clientes` y PostgREST respondía PGRST204. */
+        /* Auditoría 2026-12: forzar el `usuario` no bastaba. Un upsert con
+           `id` es un UPDATE encubierto, y los id son consecutivos: mandando el
+           id de un compañero se reescribía su registro y quedaba a nombre de
+           quien lo mandó. Quien no administra el área sólo da de ALTA (la
+           pantalla de registro nunca manda id ni on_conflict); corregir un
+           registro existente es cosa del administrador del área. */
+        if (soloLoPropio) {
+          if (filas.some(f => f && f.id !== undefined && f.id !== null)) {
+            return res.status(403).json({
+              error: 'Un registro ya guardado sólo lo corrige el administrador del área.', code: 'SIN_PERMISO' });
+          }
+          if (onConflict) return res.status(400).json({ error: 'on_conflict no permitido' });
+        }
+
         if (TIENEN_USUARIO.has(table)) {
           if (soloLoPropio) filas.forEach(f => { f.usuario = s.u; });
           else filas.forEach(f => { if (!f.usuario) f.usuario = s.u; });

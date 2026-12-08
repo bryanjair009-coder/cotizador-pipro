@@ -5,9 +5,9 @@
 //  `select` explícito de columnas seguras.
 // ═══════════════════════════════════════════════════════════════════════════════
 
-import { hashPassword, verifyPassword, validarPassword } from './_lib/auth.js';
+import { hashPassword, verifyPassword, validarPassword, signSession, setSessionCookie } from './_lib/auth.js';
 import { sb, bitacora } from './_lib/sb.js';
-import { proteger, rateLimit, leerJSON } from './_lib/guard.js';
+import { proteger, rateLimit, leerJSON, revocarSesiones } from './_lib/guard.js';
 import { areaDe, areaValida, esAdminDeArea, esAdminPortal, rolesQuePuedeCrear } from './_lib/areas.js';
 
 const COLUMNAS_SEGURAS = 'usuario,nombre,rol,activo,ultimo_acceso,debe_cambiar_password,created_at,codigo_recurso,area';
@@ -21,7 +21,7 @@ function codigoRecurso(v) {
 }
 
 export default async function handler(req, res) {
-  const s = proteger(req, res);
+  const s = await proteger(req, res);
   if (!s) return;
 
   if (!rateLimit(req, { max: 40, windowMs: 60_000, key: 'usuarios' })) {
@@ -49,6 +49,11 @@ export default async function handler(req, res) {
         password_hash: hashPassword(nueva),
         debe_cambiar_password: false,
       });
+      /* Cambiar la contraseña saca a cualquier otra sesión abierta con la
+         vieja (por si alguien más la conocía); a quien la cambió se le
+         emite una cookie nueva para que no tenga que volver a entrar. */
+      await revocarSesiones(s.u);
+      setSessionCookie(res, signSession({ usuario: s.u, rol: s.r, nombre: s.n, area: s.a }));
       await bitacora(s, 'CAMBIO_PASSWORD', 'usuarios', s.u, req);
       return res.status(200).json({ ok: true });
     }
@@ -71,7 +76,10 @@ export default async function handler(req, res) {
     async function aMiAlcance(usuario) {
       const f = await sb.select('usuarios',
         `?usuario=eq.${encodeURIComponent(usuario)}&select=usuario,area,rol&limit=1${alcance()}`);
-      return f?.length ? f[0] : null;
+      if (!f?.length) return null;
+      // El de Servicio nunca toca una cuenta `admin`, aunque esté en su área.
+      if (!todasLasAreas && f[0].rol === 'admin') return null;
+      return f[0];
     }
 
     switch (accion) {
@@ -158,6 +166,9 @@ export default async function handler(req, res) {
         if (!Object.keys(cambios).length) return res.status(400).json({ error: 'No hay nada que cambiar' });
 
         await sb.update('usuarios', `usuario=eq.${encodeURIComponent(usuario)}`, cambios);
+        // Reiniciar la contraseña o desactivar la cuenta corta sus sesiones
+        // abiertas (el rol no hace falta: sesionVigente lo lee de la base).
+        if (body.password || cambios.activo === false) await revocarSesiones(usuario);
         await bitacora(s, 'MODIFICA_USUARIO', 'usuarios',
           `${usuario}: ${Object.keys(cambios).filter(k => k !== 'password_hash').join(', ')}${body.password ? ', contraseña' : ''}`, req);
         return res.status(200).json({ ok: true });

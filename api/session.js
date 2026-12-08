@@ -4,7 +4,7 @@
 
 import { getSession, clearSessionCookie } from './_lib/auth.js';
 import { areaDe, ETIQUETA_AREA } from './_lib/areas.js';
-import { baseHeaders } from './_lib/guard.js';
+import { baseHeaders, sesionVigente, revocarSesiones, mismoOrigen } from './_lib/guard.js';
 import { bitacora } from './_lib/sb.js';
 
 export default async function handler(req, res) {
@@ -13,14 +13,25 @@ export default async function handler(req, res) {
   if (req.method === 'DELETE' || req.method === 'POST') {
     const s = getSession(req);
     clearSessionCookie(res);
-    if (s) await bitacora(s, 'LOGOUT', 'usuarios', 'Cierre de sesión', req);
+    /* Borrar la cookie del navegador no basta: una copia de ella seguiría
+       valiendo hasta vencer. Se revoca en la base (auditoría 2026-12). Sólo
+       desde el propio portal, para que otra página no pueda cerrar sesiones. */
+    if (s && mismoOrigen(req)) {
+      await revocarSesiones(s.u);
+      await bitacora(s, 'LOGOUT', 'usuarios', 'Cierre de sesión', req);
+    }
     return res.status(200).json({ ok: true });
   }
 
   if (req.method !== 'GET') return res.status(405).json({ error: 'Método no permitido' });
 
-  const s = getSession(req);
-  if (!s) return res.status(401).json({ autenticado: false });
+  let s;
+  try { s = await sesionVigente(req); }
+  catch (e) {
+    console.error('session:', e.message);
+    return res.status(503).json({ autenticado: false, error: 'No se pudo validar la sesión.' });
+  }
+  if (!s) { clearSessionCookie(res); return res.status(401).json({ autenticado: false }); }
 
   return res.status(200).json({
     autenticado: true,

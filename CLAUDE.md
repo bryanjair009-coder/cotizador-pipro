@@ -208,6 +208,36 @@ Sin framework — HTML/CSS/JS puro + CDNs. Deploy en Vercel.
 - El costo **no sale nunca** al PDF ni al Word del cliente. El PDF de requisición
   lleva sólo parte, descripción y cantidad.
 
+## Auditoría OWASP (2026-12-08) — NO revertir
+
+- **`.vercelignore`**: no se publican `*.sql`, `*.md`, `*.txt`, `*.pptx`.
+  Vercel servía TODO el repo como estático: el esquema, los costos PIPRO y
+  estas notas se descargaban sin sesión.
+- **`materiales.js` ya no lleva costos de compra** (es público). Los costos
+  viven sólo en Supabase. Si el catálogo cae al respaldo bundled,
+  `state.catalogoSinCostos` impide que `saveMateriales()` lo suba y borre
+  los costos guardados. No volver a meter `costo_*` en ese archivo.
+- **Rol `oficina` en `api/db.js`** (= `admin` + `usuario`): `materiales`,
+  `clientes`, `requisiciones` y `meta` ya no son `todos`. Técnicos y
+  `admin_servicio` leían sueldos, utilidades y costos y podían borrar
+  requisiciones con una petición directa.
+- **Incidencias**: quien no administra el área sólo da de ALTA; un `id` o un
+  `on_conflict` en su upsert se rechaza. Con el id de un compañero se
+  reescribía su registro y quedaba a nombre de quien lo mandó.
+- **Sesiones revocables**: `proteger()` es `async` y llama a
+  `sesionVigente()`, que relee la cuenta en cada petición: desactivada → 401;
+  cookie con `iat` anterior a `usuarios.sesion_desde` → 401; **rol y área
+  salen de la base, no de la cookie**. `revocarSesiones()` se llama al cerrar
+  sesión, al cambiar/reiniciar contraseña y al desactivar. Columna en
+  `SUPABASE_SESIONES.sql`; sin ella todo funciona salvo la revocación por
+  cierre de sesión. Cerrar sesión cierra **todas** las sesiones de la cuenta.
+- **Login**: un solo mensaje para usuario inexistente, contraseña mala y
+  cuenta bloqueada, con el mismo tiempo de respuesta (`HASH_SEÑUELO`). La
+  cuenta bloqueada NO evalúa la contraseña (si contestara distinto al
+  acertar, el bloqueo no frenaría a quien adivina). «Desactivada» sólo se
+  dice tras una contraseña correcta.
+- `admin_servicio` no puede modificar ni borrar una cuenta `admin`.
+
 ## Análisis de vulnerabilidades (AppScan, 2026-09-10) — NO revertir
 
 - **Client Dangerous File Inclusion.** Causa de fondo: 19 recursos externos

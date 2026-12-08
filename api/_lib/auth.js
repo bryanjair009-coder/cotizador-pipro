@@ -31,8 +31,10 @@ const b64 = (buf) => Buffer.from(buf).toString('base64url');
    navegador ni consultarse en cada petición. Una cookie emitida antes de que
    existieran las áreas no la trae; `areaDe()` la toma como de Ingeniería. */
 export function signSession({ usuario, rol, nombre, area }) {
+  // `iat` (emitida en) permite revocar: ver sesionVigente() en guard.js.
+  const ahora = Date.now();
   const payload = { u: usuario, r: rol, n: nombre || usuario, a: area || 'ingenieria',
-                    exp: Date.now() + TTL_MS };
+                    iat: ahora, exp: ahora + TTL_MS };
   const body = b64(JSON.stringify(payload));
   const mac = crypto.createHmac('sha256', secret()).update(body).digest('base64url');
   return `${body}.${mac}`;

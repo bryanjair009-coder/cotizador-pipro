@@ -6,6 +6,7 @@
 //  existen.
 // ═══════════════════════════════════════════════════════════════════════════════
 
+import crypto from 'node:crypto';
 import { verifyPassword, hashPassword, signSession, setSessionCookie } from './_lib/auth.js';
 import { sb, bitacora } from './_lib/sb.js';
 import { proteger, rateLimit, leerJSON } from './_lib/guard.js';
@@ -13,10 +14,14 @@ import { areaDe } from './_lib/areas.js';
 
 const MAX_INTENTOS = 5;
 const BLOQUEO_MIN  = 15;
-const GENERICO     = 'Usuario o contraseña incorrectos.';
+// Un solo mensaje para usuario inexistente, contraseña mala y cuenta bloqueada.
+const GENERICO     = 'Usuario o contraseña incorrectos. Tras 5 intentos fallidos la cuenta se bloquea 15 minutos.';
+// Hash de una contraseña al azar: se compara contra él cuando no hay cuenta
+// que comparar, para que la respuesta tarde lo mismo exista o no el usuario.
+const HASH_SEÑUELO = hashPassword(crypto.randomUUID());
 
 export default async function handler(req, res) {
-  if (!proteger(req, res, { requiereSesion: false })) return;
+  if (!await proteger(req, res, { requiereSesion: false })) return;
 
   if (!rateLimit(req, { max: 12, windowMs: 60_000, key: 'login' })) {
     return res.status(429).json({ error: 'Demasiados intentos. Espera un minuto.' });
@@ -45,22 +50,25 @@ export default async function handler(req, res) {
         filas = await sb.select('usuarios', `?usuario=eq.${encodeURIComponent(user)}&limit=1`);
         await bitacora({ u: user }, 'ALTA_INICIAL', 'usuarios', 'Primer administrador creado', req);
       } else {
+        verifyPassword(String(password), HASH_SEÑUELO);   // mismo tiempo que un usuario real
         return res.status(401).json({ error: GENERICO });
       }
     }
 
     const u = filas[0];
-
-    if (u.activo === false) {
-      return res.status(403).json({ error: 'Esta cuenta está desactivada. Contacta al administrador.' });
-    }
-
-    if (u.bloqueado_hasta && new Date(u.bloqueado_hasta) > new Date()) {
-      const min = Math.ceil((new Date(u.bloqueado_hasta) - Date.now()) / 60000);
-      return res.status(429).json({ error: `Cuenta bloqueada temporalmente. Intenta en ${min} min.` });
-    }
-
     const filtro = `usuario=eq.${encodeURIComponent(u.usuario)}`;
+
+    /* Auditoría 2026-12: antes, «cuenta bloqueada» y «cuenta desactivada» se
+       contestaban ANTES de revisar la contraseña, y con eso cualquiera sabía
+       qué usuarios existen. Ahora una cuenta bloqueada responde lo mismo que
+       una contraseña equivocada (y con el mismo tiempo), sin evaluar la
+       contraseña: si la evaluara y contestara distinto al acertar, el bloqueo
+       dejaría de frenar a quien adivina. */
+    if (u.bloqueado_hasta && new Date(u.bloqueado_hasta) > new Date()) {
+      verifyPassword(String(password), HASH_SEÑUELO);
+      await bitacora({ u: user }, 'LOGIN_BLOQUEADO', 'usuarios', 'Intento con la cuenta bloqueada', req);
+      return res.status(401).json({ error: GENERICO });
+    }
 
     if (!verifyPassword(password, u.password_hash)) {
       const intentos = (u.intentos_fallidos || 0) + 1;
@@ -71,6 +79,11 @@ export default async function handler(req, res) {
         { intentos_fallidos: intentos, bloqueado_hasta: bloqueo });
       await bitacora({ u: user }, 'LOGIN_FALLIDO', 'usuarios', `Intento ${intentos}`, req);
       return res.status(401).json({ error: GENERICO });
+    }
+
+    // Que está desactivada sólo se le dice a quien ya demostró la contraseña.
+    if (u.activo === false) {
+      return res.status(403).json({ error: 'Esta cuenta está desactivada. Contacta al administrador.' });
     }
 
     // Éxito: limpiar contadores y emitir sesión

@@ -9,6 +9,42 @@
 // ═══════════════════════════════════════════════════════════════════════════════
 
 import { getSession } from './auth.js';
+import { sb } from './sb.js';
+
+/* ── Sesión vigente (auditoría 2026-12) ──────────────────────────────────────
+   La cookie firmada dice quién eras cuando entraste, no quién eres ahora. Sin
+   esta consulta, desactivar una cuenta, quitarle el rol de administrador o
+   cerrar sesión no surtía efecto hasta que la cookie vencía (10 h).
+   Por eso en cada petición se relee la cuenta y:
+     · si ya no existe o está desactivada → fuera;
+     · si la cookie es anterior a `sesion_desde` (cierre de sesión, cambio o
+       reinicio de contraseña) → fuera;
+     · el ROL y el ÁREA se toman de la base, no de la cookie: un cambio de rol
+       manda desde la siguiente petición.
+   `sesion_desde` sale de SUPABASE_SESIONES.sql. Si todavía no se corre, la
+   columna no viene en la fila y sólo se pierde la revocación por cierre de
+   sesión; lo demás funciona igual. Se pide la fila completa (sin `select`)
+   justamente para no fallar por una columna que aún no existe. */
+export async function sesionVigente(req) {
+  const s = getSession(req);
+  if (!s) return null;
+  const filas = await sb.select('usuarios', `?usuario=eq.${encodeURIComponent(s.u)}&limit=1`);
+  const u = filas && filas[0];
+  if (!u || u.activo === false) return null;
+  if (u.sesion_desde && (s.iat || 0) < Date.parse(u.sesion_desde)) return null;
+  return { ...s, r: u.rol, a: u.area || s.a, n: u.nombre || s.n };
+}
+
+/* Invalida todas las cookies emitidas hasta ahora para esa cuenta. Nunca
+   lanza: si la columna no existe todavía, la operación principal sigue. */
+export async function revocarSesiones(usuario) {
+  try {
+    await sb.update('usuarios', `usuario=eq.${encodeURIComponent(usuario)}`,
+      { sesion_desde: new Date().toISOString() });
+  } catch (e) {
+    console.error('revocarSesiones (¿falta SUPABASE_SESIONES.sql?):', e.message);
+  }
+}
 
 /** Cabeceras aplicadas a toda respuesta de API. Nunca cacheable. */
 export function baseHeaders(res) {
@@ -75,7 +111,7 @@ export async function leerJSON(req, maxBytes = 1_000_000) {
  * Envoltura estándar: cabeceras, método, origen, sesión.
  * Devuelve la sesión si todo está bien; si algo falla responde y devuelve null.
  */
-export function proteger(req, res, { metodo = 'POST', requiereSesion = true, rol = null } = {}) {
+export async function proteger(req, res, { metodo = 'POST', requiereSesion = true, rol = null } = {}) {
   baseHeaders(res);
 
   if (req.method !== metodo) {
@@ -88,7 +124,14 @@ export function proteger(req, res, { metodo = 'POST', requiereSesion = true, rol
   }
   if (!requiereSesion) return { anon: true };
 
-  const s = getSession(req);
+  let s;
+  try { s = await sesionVigente(req); }
+  catch (e) {
+    // Sin poder consultar la cuenta no se da acceso: se falla cerrado.
+    console.error('proteger:', e.message);
+    res.status(503).json({ error: 'No se pudo validar la sesión. Intenta de nuevo.' });
+    return null;
+  }
   if (!s) {
     res.status(401).json({ error: 'Sesión no válida o expirada', code: 'SIN_SESION' });
     return null;

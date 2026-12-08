@@ -9,8 +9,7 @@
 //  de administrador.
 // ═══════════════════════════════════════════════════════════════════════════════
 
-import { getSession } from './_lib/auth.js';
-import { baseHeaders } from './_lib/guard.js';
+import { baseHeaders, sesionVigente } from './_lib/guard.js';
 
 const URL_BASE = () => (process.env.SUPABASE_URL || '').replace(/\/+$/, '');
 
@@ -70,7 +69,7 @@ export default async function handler(req, res) {
 
   // Una vez existe la primera cuenta, esto deja de ser público
   if (hayUsuarios) {
-    const s = getSession(req);
+    const s = await sesionVigente(req).catch(() => null);
     if (!s || s.r !== 'admin') {
       return res.status(403).json({
         error: 'El diagnóstico detallado requiere sesión de administrador.',

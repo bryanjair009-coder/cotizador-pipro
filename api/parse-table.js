@@ -15,7 +15,7 @@ const MIMES = new Set(['application/pdf', 'image/png', 'image/jpeg', 'image/webp
 const MAX_BYTES = 10 * 1024 * 1024;   // 10 MB de archivo original
 
 export default async function handler(req, res) {
-  const s = proteger(req, res);
+  const s = await proteger(req, res);
   if (!s) return;
 
   if (!rateLimit(req, { max: 10, windowMs: 5 * 60_000, key: 'ocr' })) {

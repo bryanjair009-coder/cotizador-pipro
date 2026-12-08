@@ -1,0 +1,10 @@
+# Lo que NO se publica en el sitio (auditoría 2026-12).
+# Vercel sirve como archivo estático todo lo que hay en el repo: sin esta lista
+# cualquiera podía descargar el esquema de la base, los costos PIPRO y las
+# notas internas sin iniciar sesión. Siguen en el repositorio; sólo no se sirven.
+*.sql
+*.md
+*.txt
+*.pptx
+.claude
+.vercel
