@@ -34,11 +34,21 @@ const PERMISOS = {
      renglón que se escribe. El administrador del área las ve y las corrige
      todas, las de su área. */
   incidencias:   { select: 'propio', upsert: 'propio', delete: 'admin_area' },
+  /* Herramienta a cargo de cada persona (2026-12). A diferencia de las
+     incidencias, la lista es de quien la trae: la da de alta, corrige la
+     cantidad y da de baja lo suyo. El administrador del área ve la de todos. */
+  herramientas:  { select: 'propio', upsert: 'propio', delete: 'propio' },
 };
 
 /* Tablas que llevan columna `usuario` y por tanto admiten que el servidor la
    rellene con la sesión. El resto no la tiene: escribirla las rompe. */
-const TIENEN_USUARIO = new Set(['incidencias']);
+const TIENEN_USUARIO = new Set(['incidencias', 'herramientas']);
+
+/* Tablas `propio` donde quien no administra el área SÍ puede editar sus
+   propios renglones (con `id`), comprobando antes que de verdad son suyos.
+   Las incidencias no están: un registro de horas ya enviado sólo lo corrige
+   el administrador. */
+const EDITA_LO_PROPIO = new Set(['herramientas']);
 
 // Claves de `meta` que mueven dinero: sólo administrador
 const META_ADMIN = new Set(['utilidades', 'sueldos']);
@@ -252,11 +262,27 @@ export default async function handler(req, res) {
            pantalla de registro nunca manda id ni on_conflict); corregir un
            registro existente es cosa del administrador del área. */
         if (soloLoPropio) {
-          if (filas.some(f => f && f.id !== undefined && f.id !== null)) {
-            return res.status(403).json({
-              error: 'Un registro ya guardado sólo lo corrige el administrador del área.', code: 'SIN_PERMISO' });
-          }
           if (onConflict) return res.status(400).json({ error: 'on_conflict no permitido' });
+          const conId = filas.filter(f => f && f.id !== undefined && f.id !== null);
+          if (conId.length) {
+            if (!EDITA_LO_PROPIO.has(table)) {
+              return res.status(403).json({
+                error: 'Un registro ya guardado sólo lo corrige el administrador del área.', code: 'SIN_PERMISO' });
+            }
+            /* Donde sí se edita lo propio, cada id tiene que existir y ser de
+               quien lo manda, en su área. Un id inventado tampoco pasa: un
+               alta con id explícito adelantaría la secuencia y haría chocar
+               las altas siguientes. */
+            const ids = [...new Set(conId.map(f => +f.id))];
+            if (!ids.every(n => Number.isSafeInteger(n) && n > 0)) {
+              return res.status(400).json({ error: 'Identificador no válido.' });
+            }
+            const mios = await sb.select(table, `?select=id&id=in.(${ids.join(',')})` +
+              `&usuario=eq.${encodeURIComponent(s.u)}&area=eq.${encodeURIComponent(area)}`);
+            if ((mios || []).length !== ids.length) {
+              return res.status(403).json({ error: 'Ese registro no es tuyo.', code: 'SIN_PERMISO' });
+            }
+          }
         }
 
         if (TIENEN_USUARIO.has(table)) {
@@ -302,7 +328,7 @@ export default async function handler(req, res) {
 
         const out = await sb.upsert(table, filas, onConflict);
         await bitacora(s, 'ESCRITURA', table,
-          `${filas.length} registro(s): ${filas.slice(0, 5).map(f => f.numero_parte || f.nombre || f.folio || f.key || '?').join(', ')}`, req);
+          `${filas.length} registro(s): ${filas.slice(0, 5).map(f => f.numero_parte || f.nombre || f.folio || f.key || f.concepto || '?').join(', ')}`, req);
         return res.status(200).json(out);
       }
 
@@ -311,6 +337,8 @@ export default async function handler(req, res) {
         if (!f) return res.status(400).json({ error: 'Un borrado siempre requiere filtro' });
         // Borrar por id cruzaría la frontera; el área se añade al filtro.
         if (porArea) f += '&area=eq.' + encodeURIComponent(area);
+        // En una tabla `propio`, quien no administra sólo borra lo suyo.
+        if (soloLoPropio) f += '&usuario=eq.' + encodeURIComponent(s.u);
         const out = await sb.del(table, f);
         await bitacora(s, 'BORRADO', table, f, req);
         return res.status(200).json(out);

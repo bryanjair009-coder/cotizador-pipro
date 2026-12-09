@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Control de Herramienta · Gardner Denver México</title>
+<meta name="robots" content="noindex,nofollow">
+<link rel="stylesheet" href="gd-theme.css?v=20261103"/>
+<link rel="stylesheet" href="gd-ui.css?v=20261104"/>
+<script src="gd-theme-sync.js?v=20261103"></script>
+<script src="gd-ui.js?v=20261209"></script>
+<script src="supabase-client.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js" integrity="sha384-fCAW/rDWORTbQXSiB7mOg0QtQ5c+r0f544y6XoKjuVva0nMBlCpNUjiFeG5iMdS3" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script src="logo_b64.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+html{font-size:16px;}
+body{font-family:var(--gd-font-sans);background:var(--gd-bg);color:var(--gd-text);min-height:100vh;-webkit-font-smoothing:antialiased;}
+
+.mod-header{background:var(--gd-bg-elev);border-bottom:1px solid var(--gd-border);padding:10px 22px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:200;}
+.mod-icon{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:8px;background:var(--gd-red-light);color:var(--gd-red-ink);font-size:18px;border:1px solid var(--gd-red-light);}
+.mod-title{font-size:14px;font-weight:700;letter-spacing:-.01em;line-height:1.2;}
+.mod-sub{font-size:11px;color:var(--gd-text-soft);margin-top:2px;font-weight:500;}
+.mod-wrap{padding:18px;max-width:980px;margin:0 auto;}
+
+.sec-title{display:flex;align-items:center;gap:10px;font-size:12.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--gd-text-mute);margin:0 0 12px;padding-bottom:8px;border-bottom:2px solid var(--gd-red);}
+.sec-title::before{content:'';display:inline-block;width:4px;height:16px;background:var(--gd-red);border-radius:2px;}
+.card{background:var(--gd-bg-elev);border:1px solid var(--gd-border);border-radius:12px;padding:18px;margin-bottom:12px;}
+label{display:block;font-size:12px;font-weight:600;color:var(--gd-text-mute);margin-bottom:6px;}
+input[type=text],input[type=number]{
+  width:100%;padding:9px 12px;border:1px solid var(--gd-border-strong);border-radius:8px;
+  font-family:inherit;font-size:13.5px;color:var(--gd-text);background:var(--gd-bg-elev);
+  transition:border-color .15s,box-shadow .15s;}
+input:focus{outline:none;border-color:var(--gd-red);box-shadow:0 0 0 3px rgba(200,16,46,.12);}
+
+.alta{display:grid;grid-template-columns:1fr 120px auto;gap:12px;align-items:end;}
+@media(max-width:640px){.alta{grid-template-columns:1fr 100px;}.alta .btn{grid-column:1 / -1;justify-content:center;}}
+
+.btn{display:inline-flex;align-items:center;gap:7px;padding:9px 16px;border-radius:8px;border:1px solid transparent;
+  font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;transition:background .15s,border-color .15s;}
+.btn-primary{background:var(--gd-red);color:#fff;}
+.btn-primary:hover{background:var(--gd-red-dark);}
+.btn-secondary{background:var(--gd-bg-elev);color:var(--gd-text);border-color:var(--gd-border-strong);}
+.btn-secondary:hover{border-color:var(--gd-red);}
+.btn-sm{padding:6px 11px;font-size:12px;}
+.btn:disabled{opacity:.5;cursor:not-allowed;}
+.btn-icon-del{background:none;border:none;cursor:pointer;font-size:15px;opacity:.6;padding:2px 6px;}
+.btn-icon-del:hover{opacity:1;}
+
+.acciones{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;}
+
+.aviso{border-radius:8px;padding:10px 13px;font-size:12.5px;line-height:1.5;margin-bottom:10px;}
+.aviso-info{background:var(--gd-red-light);border:1px solid var(--gd-border);}
+.aviso-ok{background:var(--gd-success-light);border:1px solid var(--gd-success);color:var(--gd-text);}
+.aviso-err{background:var(--gd-error-light);border:1px solid var(--gd-error);color:var(--gd-text);}
+
+table{width:100%;border-collapse:collapse;font-size:13px;}
+th{background:var(--gd-bg-soft);text-align:left;font-weight:700;font-size:11px;text-transform:uppercase;
+  letter-spacing:.04em;color:var(--gd-text-mute);padding:8px 9px;border-bottom:2px solid var(--gd-border-strong);white-space:nowrap;}
+td{padding:6px 9px;border-bottom:1px solid var(--gd-border);vertical-align:middle;}
+tbody tr:hover{background:var(--gd-bg-soft);}
+.tabla-wrap{overflow:auto;max-height:520px;border:1px solid var(--gd-border);border-radius:8px;}
+.num{text-align:right;font-variant-numeric:tabular-nums;}
+.vacio{text-align:center;color:var(--gd-text-mute);padding:22px;font-size:12.5px;}
+td input.cant{width:90px;padding:5px 8px;text-align:right;}
+@media(max-width:640px){td input.cant{width:62px;}th,td{padding-left:6px;padding-right:6px;}}
+.resumen{font-size:12.5px;font-weight:700;margin-left:auto;}
+
+/* ── Selección para imprimir ─────────────────────────────────────────────── */
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px;z-index:500;}
+.modal[hidden]{display:none;}
+.modal-caja{background:var(--gd-bg-elev);border:1px solid var(--gd-border);border-radius:12px;width:100%;max-width:620px;
+  max-height:90vh;display:flex;flex-direction:column;box-shadow:0 12px 40px rgba(0,0,0,.25);}
+.modal-cab{padding:16px 18px 10px;border-bottom:1px solid var(--gd-border);}
+.modal-cab h2{font-size:15px;margin-bottom:4px;}
+.modal-cab p{font-size:12.5px;color:var(--gd-text-soft);line-height:1.5;}
+.modal-cuerpo{padding:10px 18px;overflow:auto;}
+.modal-pie{padding:12px 18px;border-top:1px solid var(--gd-border);display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;}
+.sel-fila{display:grid;grid-template-columns:auto 1fr 110px;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--gd-border);font-size:13px;}
+.sel-fila input[type=checkbox]{width:18px;height:18px;accent-color:var(--gd-red);}
+.sel-fila .de{font-size:11px;color:var(--gd-text-soft);}
+.sel-fila.off{opacity:.5;}
+.sel-todo{display:flex;gap:8px;margin-bottom:6px;}
+
+.bloqueo{max-width:460px;margin:70px auto;text-align:center;}
+.bloqueo-ico{font-size:40px;margin-bottom:12px;}
+</style>
+</head>
+<body>
+
+<div class="mod-header">
+  <span class="mod-icon">🔧</span>
+  <div>
+    <div class="mod-title">Control de Herramienta</div>
+    <div class="mod-sub" id="sub-header">Herramienta a tu cargo</div>
+  </div>
+</div>
+
+<div class="mod-wrap">
+
+  <div id="bloqueo" class="bloqueo" hidden>
+    <div class="bloqueo-ico">🔒</div>
+    <p style="font-size:13px;color:var(--gd-text-soft);line-height:1.6;">
+      Tu sesión no está activa.
+      <a href="index.html" style="color:var(--gd-red-ink);">Vuelve a entrar al portal</a>
+      para ver tu herramienta.
+    </p>
+  </div>
+
+  <section id="vista" hidden>
+    <div class="card">
+      <div class="sec-title">Registrar herramienta</div>
+      <div id="aviso-alta"></div>
+      <div class="alta">
+        <div>
+          <label for="concepto">Concepto</label>
+          <input type="text" id="concepto" maxlength="200" autocomplete="off"
+                 placeholder="Ej.: Taladro percutor Makita 1/2&quot;, juego de llaves Allen…">
+        </div>
+        <div>
+          <label for="cantidad">Cantidad</label>
+          <input type="number" id="cantidad" min="1" max="100000" step="1" value="1" inputmode="numeric">
+        </div>
+        <button class="btn btn-primary" id="btn-agregar" onclick="agregar()">➕ Agregar</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="sec-title">Herramienta a mi cargo</div>
+      <div id="aviso-lista"></div>
+      <div class="tabla-wrap">
+        <table>
+          <thead><tr><th style="width:44px;">#</th><th>Concepto</th><th class="num">Cantidad</th><th style="width:44px;"></th></tr></thead>
+          <tbody id="tbody"><tr><td colspan="4" class="vacio">Cargando…</td></tr></tbody>
+        </table>
+      </div>
+      <div class="acciones">
+        <button class="btn btn-primary" id="btn-sel" onclick="abrirSeleccion()" disabled>🖨️ Imprimir lo que llevo al proyecto…</button>
+        <button class="btn btn-secondary" id="btn-todo" onclick="imprimirTodo()" disabled>🖨️ Imprimir toda la lista</button>
+        <span class="resumen" id="resumen"></span>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- ¿Qué herramienta va al proyecto? -->
+<div class="modal" id="modal-sel" hidden onclick="if (event.target === this) cerrarSeleccion()">
+  <div class="modal-caja" role="dialog" aria-modal="true" aria-labelledby="sel-titulo">
+    <div class="modal-cab">
+      <h2 id="sel-titulo">¿Qué herramienta vas a llevar al proyecto?</h2>
+      <p>Marca lo que sale y, si no llevas todo, corrige la cantidad. El formato sale con
+         tu nombre y con renglones para escribir a mano el folio, el proyecto y la fecha.</p>
+    </div>
+    <div class="modal-cuerpo">
+      <div class="sel-todo">
+        <button class="btn btn-secondary btn-sm" onclick="marcarTodo(true)">Marcar todo</button>
+        <button class="btn btn-secondary btn-sm" onclick="marcarTodo(false)">Quitar todo</button>
+      </div>
+      <div id="sel-lista"></div>
+    </div>
+    <div class="modal-pie">
+      <span id="sel-cuenta" style="font-size:12.5px;font-weight:700;margin-right:auto;align-self:center;"></span>
+      <button class="btn btn-secondary" onclick="cerrarSeleccion()">Cancelar</button>
+      <button class="btn btn-primary" id="btn-sel-ok" onclick="imprimirSeleccion()">🖨️ Imprimir selección</button>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   CONTROL DE HERRAMIENTA (2026-12)
+
+   Cada persona lleva aquí la herramienta que tiene a su cargo (concepto y
+   cantidad) y saca el formato de salida a proyecto en PDF: con su nombre como
+   responsable y renglones para llenar a mano folio, nombre del proyecto y
+   fecha. Puede imprimir toda la lista o sólo lo que lleva.
+
+   Tabla `herramientas` (SUPABASE_HERRAMIENTA.sql). El `usuario` y el `area`
+   los pone el servidor; aquí nunca se mandan.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+const el  = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c =>
+  ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+
+const S = { sesion: null, lista: [] };
+
+const cantidadValida = v => { const n = Number(v); return Number.isInteger(n) && n >= 1 && n <= 100000 ? n : null; };
+const normal = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase().replace(/\s+/g, ' ');
+
+function aviso(donde, tipo, html) {
+  el(donde).innerHTML = html ? `<div class="aviso aviso-${tipo}">${html}</div>` : '';
+}
+
+(async function iniciar() {
+  S.sesion = await GD.sesion.cargar();
+  if (!S.sesion || !S.sesion.autenticado) { el('bloqueo').hidden = false; return; }
+  el('vista').hidden = false;
+  el('sub-header').textContent = 'Herramienta a cargo de ' + (S.sesion.nombre || S.sesion.usuario);
+  el('concepto').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); el('cantidad').focus(); el('cantidad').select(); } });
+  el('cantidad').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); agregar(); } });
+  await cargar();
+})();
+
+async function cargar() {
+  try {
+    /* El filtro por usuario va explícito: al administrador del área el
+       servidor le devolvería la herramienta de todos, y esta pantalla es la
+       lista personal de quien la abre. */
+    const mio = encodeURIComponent(S.sesion.usuario || '');
+    S.lista = await SB.getAll('herramientas', `?usuario=eq.${mio}&order=concepto.asc`) || [];
+    aviso('aviso-lista', '', '');
+  } catch (e) {
+    S.lista = [];
+    const falta = /herramientas|PGRST205|42P01|does not exist/i.test(e.message || '');
+    aviso('aviso-lista', 'err', falta
+      ? 'El módulo todavía no está instalado en la base de datos. Avísale al administrador del portal.'
+      : 'No se pudo leer tu herramienta: ' + esc(e.message));
+  }
+  pintar();
+}
+
+function pintar() {
+  const L = S.lista;
+  el('tbody').innerHTML = L.length ? L.map((h, i) => `<tr>
+      <td>${i + 1}</td>
+      <td>${esc(h.concepto)}</td>
+      <td class="num"><input class="cant" type="number" min="1" max="100000" step="1" value="${h.cantidad}"
+            aria-label="Cantidad de ${esc(h.concepto)}" onchange="cambiarCantidad(${h.id}, this)"></td>
+      <td><button class="btn-icon-del" title="Dar de baja" onclick="borrar(${h.id})">🗑️</button></td>
+    </tr>`).join('')
+    : '<tr><td colspan="4" class="vacio">Todavía no registras herramienta. Agrega la primera arriba.</td></tr>';
+  const piezas = L.reduce((s, h) => s + (+h.cantidad || 0), 0);
+  el('resumen').textContent = L.length ? `${L.length} concepto(s) · ${piezas} pieza(s)` : '';
+  el('btn-sel').disabled = el('btn-todo').disabled = !L.length;
+}
+
+async function agregar() {
+  const concepto = el('concepto').value.trim().replace(/\s+/g, ' ');
+  const cantidad = cantidadValida(el('cantidad').value);
+  if (!concepto) { aviso('aviso-alta', 'err', 'Escribe el concepto de la herramienta.'); el('concepto').focus(); return; }
+  if (!cantidad) { aviso('aviso-alta', 'err', 'La cantidad debe ser un número entero mayor que cero.'); el('cantidad').focus(); return; }
+
+  /* Lo mismo dos veces sería confuso al imprimir: si ya está, se ofrece
+     sumar la cantidad al renglón que existe. */
+  const ya = S.lista.find(h => normal(h.concepto) === normal(concepto));
+  let fila = { concepto, cantidad };
+  if (ya) {
+    if (!confirm(`Ya tienes registrado «${ya.concepto}» (${ya.cantidad}).\n\n¿Sumar ${cantidad} para dejar ${ya.cantidad + cantidad}?`)) return;
+    fila = { id: ya.id, concepto: ya.concepto, cantidad: ya.cantidad + cantidad, updated_at: new Date().toISOString() };
+  }
+
+  const btn = el('btn-agregar');
+  btn.disabled = true;
+  try {
+    await SB.upsert('herramientas', [fila]);
+    aviso('aviso-alta', 'ok', `✅ ${esc(fila.concepto)} · ${fila.cantidad} pza.`);
+    el('concepto').value = ''; el('cantidad').value = '1'; el('concepto').focus();
+    await cargar();
+  } catch (e) {
+    aviso('aviso-alta', 'err', 'No se pudo guardar: ' + esc(e.message || e));
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function cambiarCantidad(id, input) {
+  const h = S.lista.find(x => x.id === id);
+  if (!h) return;
+  const n = cantidadValida(input.value);
+  if (!n) { input.value = h.cantidad; aviso('aviso-lista', 'err', 'La cantidad debe ser un número entero mayor que cero. Para quitar una herramienta usa 🗑️.'); return; }
+  if (n === h.cantidad) return;
+  try {
+    await SB.upsert('herramientas', [{ id, concepto: h.concepto, cantidad: n, updated_at: new Date().toISOString() }]);
+    h.cantidad = n;
+    aviso('aviso-lista', 'ok', `Cantidad actualizada: ${esc(h.concepto)} · ${n}.`);
+    pintar();
+  } catch (e) {
+    input.value = h.cantidad;
+    aviso('aviso-lista', 'err', 'No se pudo actualizar: ' + esc(e.message || e));
+  }
+}
+
+async function borrar(id) {
+  const h = S.lista.find(x => x.id === id);
+  if (!h || !confirm(`¿Dar de baja «${h.concepto}» (${h.cantidad}) de tu lista?`)) return;
+  try {
+    await SB.delete('herramientas', { id });
+    await cargar();   // limpia el aviso: el de confirmación va después
+    aviso('aviso-lista', 'ok', `Se dio de baja ${esc(h.concepto)}.`);
+  } catch (e) {
+    aviso('aviso-lista', 'err', 'No se pudo dar de baja: ' + esc(e.message || e));
+  }
+}
+
+// ═══════════════════ SELECCIÓN PARA IMPRIMIR ═══════════════════
+
+function abrirSeleccion() {
+  if (!S.lista.length) return;
+  el('sel-lista').innerHTML = S.lista.map(h => `
+    <label class="sel-fila" id="sf-${h.id}" style="margin:0;font-weight:400;color:var(--gd-text);">
+      <input type="checkbox" data-id="${h.id}" checked onchange="cuentaSeleccion()">
+      <span>${esc(h.concepto)}<br><span class="de">Tienes ${h.cantidad}</span></span>
+      <input type="number" data-cant="${h.id}" min="1" max="${h.cantidad}" step="1" value="${h.cantidad}"
+             aria-label="Cantidad que llevas de ${esc(h.concepto)}" onclick="event.stopPropagation()" oninput="cuentaSeleccion()">
+    </label>`).join('');
+  cuentaSeleccion();
+  el('modal-sel').hidden = false;
+}
+
+function cerrarSeleccion() { el('modal-sel').hidden = true; }
+
+function marcarTodo(v) {
+  el('sel-lista').querySelectorAll('input[type=checkbox]').forEach(c => { c.checked = v; });
+  cuentaSeleccion();
+}
+
+/* Lee la selección. Devuelve { items, error }. */
+function leerSeleccion() {
+  const items = [];
+  for (const h of S.lista) {
+    const c = el('sel-lista').querySelector(`input[data-id="${h.id}"]`);
+    const q = el('sel-lista').querySelector(`input[data-cant="${h.id}"]`);
+    el('sf-' + h.id).classList.toggle('off', !c.checked);
+    if (!c.checked) continue;
+    const n = cantidadValida(q.value);
+    if (!n || n > h.cantidad) return { items, error: `La cantidad de «${h.concepto}» debe estar entre 1 y ${h.cantidad}.` };
+    items.push({ concepto: h.concepto, cantidad: n });
+  }
+  return { items, error: null };
+}
+
+function cuentaSeleccion() {
+  const { items, error } = leerSeleccion();
+  el('sel-cuenta').textContent = error || `${items.length} de ${S.lista.length} concepto(s)`;
+  el('sel-cuenta').style.color = error ? 'var(--gd-error)' : '';
+  el('btn-sel-ok').disabled = !!error || !items.length;
+}
+
+function imprimirSeleccion() {
+  const { items, error } = leerSeleccion();
+  if (error || !items.length) return;
+  cerrarSeleccion();
+  generarPDF(items, items.length === S.lista.length && items.every((it, i) => it.cantidad === S.lista[i].cantidad));
+}
+
+function imprimirTodo() {
+  if (!S.lista.length) return;
+  generarPDF(S.lista.map(h => ({ concepto: h.concepto, cantidad: h.cantidad })), true);
+}
+
+// ═══════════════════ PDF ═══════════════════
+
+/* Helvetica de jsPDF sólo tiene Latin-1: lo demás sale como basura. */
+function txt(s) {
+  return String(s == null ? '' : s)
+    .replace(/[‐-―−]/g, '-').replace(/[‘’‛′]/g, "'").replace(/[“”‟″]/g, '"')
+    .replace(/…/g, '...').replace(/[    ]/g, ' ')
+    .replace(/[^\x00-\xFF]/g, '');
+}
+
+function generarPDF(items, completa) {
+  if (!window.jspdf) { alert('No cargó el generador de PDF. Revisa tu conexión y recarga la página.'); return; }
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit: 'mm', format: 'letter' });
+  const PW = doc.internal.pageSize.getWidth(), PH = doc.internal.pageSize.getHeight();
+  const ML = 15, RED = [200, 16, 46], DARK = [30, 30, 38], GRIS = [110, 110, 120];
+  const responsable = S.sesion.nombre || S.sesion.usuario;
+
+  function encabezado() {
+    doc.setFillColor(...RED); doc.rect(0, 0, PW, 1.5, 'F');
+    if (window.LOGO_GD) { try { doc.addImage(window.LOGO_GD, 'PNG', ML, 6, 32, 13); } catch (e) {} }
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.setTextColor(...DARK);
+    doc.text(txt('CONTROL DE HERRAMIENTA'), PW - ML, 12, { align: 'right' });
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(...GRIS);
+    doc.text(txt(completa ? 'Lista completa a cargo del responsable' : 'Salida de herramienta a proyecto'), PW - ML, 17, { align: 'right' });
+    doc.setDrawColor(...RED); doc.setLineWidth(0.6); doc.line(ML, 22, PW - ML, 22);
+  }
+
+  /* Etiqueta en negritas y, a su derecha, el valor impreso o un renglón
+     vacío para llenarse a mano. */
+  function campo(etq, x, y, ancho, valor) {
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.setTextColor(...DARK);
+    doc.text(txt(etq), x, y);
+    const x0 = x + doc.getTextWidth(txt(etq)) + 2;
+    doc.setDrawColor(120, 120, 128); doc.setLineWidth(0.3); doc.line(x0, y + 1, x + ancho, y + 1);
+    if (valor) { doc.setFont('helvetica', 'normal'); doc.text(txt(valor), x0 + 1, y - 0.3); }
+  }
+
+  encabezado();
+  let y = 32;
+  const ANCHO = PW - ML * 2;
+  campo('Responsable de la herramienta:', ML, y, ANCHO, responsable); y += 10;
+  campo('Folio de proyecto:', ML, y, ANCHO * 0.42);
+  campo('Fecha:', ML + ANCHO * 0.5, y, ANCHO * 0.5); y += 10;
+  campo('Nombre del proyecto:', ML, y, ANCHO); y += 8;
+
+  doc.autoTable({
+    startY: y,
+    margin: { left: ML, right: ML, top: 28, bottom: 30 },
+    head: [['#', 'Concepto', 'Cantidad', 'Salida', 'Regreso']],
+    body: items.map((it, i) => [i + 1, txt(it.concepto), it.cantidad, '', '']),
+    foot: [['', txt(`Total: ${items.length} concepto(s)`), items.reduce((s, it) => s + it.cantidad, 0), '', '']],
+    showFoot: 'lastPage',
+    theme: 'grid',
+    styles: { font: 'helvetica', fontSize: 9, cellPadding: 2.2, textColor: DARK, lineColor: [205, 205, 212], lineWidth: 0.2 },
+    headStyles: { fillColor: [31, 56, 100], textColor: 255, fontStyle: 'bold', halign: 'center' },
+    footStyles: { fillColor: [238, 238, 242], textColor: DARK, fontStyle: 'bold' },
+    columnStyles: {
+      0: { cellWidth: 10, halign: 'center' },
+      2: { cellWidth: 20, halign: 'center' },
+      3: { cellWidth: 20 },
+      4: { cellWidth: 20 },
+    },
+    didParseCell: c => { if (c.section === 'foot' && c.column.index === 2) c.cell.styles.halign = 'center'; },
+    didDrawPage: () => { if (doc.internal.getCurrentPageInfo().pageNumber > 1) encabezado(); },
+  });
+
+  // Firmas: al final, en una página nueva si ya no caben.
+  let yf = doc.lastAutoTable.finalY + 26;
+  if (yf > PH - 22) { doc.addPage(); encabezado(); yf = 60; }
+  const anchoF = 70;
+  [[ML, 'Firma del responsable'], [PW - ML - anchoF, 'Recibió / Vo. Bo.']].forEach(([x, etq]) => {
+    doc.setDrawColor(...DARK); doc.setLineWidth(0.3); doc.line(x, yf, x + anchoF, yf);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(...GRIS);
+    doc.text(txt(etq), x + anchoF / 2, yf + 4.5, { align: 'center' });
+  });
+  doc.setFont('helvetica', 'bold'); doc.setTextColor(...DARK);
+  doc.text(txt(responsable), ML + anchoF / 2, yf - 2, { align: 'center' });
+
+  const total = doc.internal.getNumberOfPages();
+  for (let p = 1; p <= total; p++) {
+    doc.setPage(p);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(...GRIS);
+    doc.text(txt('Gardner Denver México · Control de herramienta'), ML, PH - 8);
+    doc.text(txt(`Página ${p} de ${total}`), PW - ML, PH - 8, { align: 'right' });
+  }
+
+  const hoy = new Date();
+  const f = `${hoy.getFullYear()}${String(hoy.getMonth() + 1).padStart(2, '0')}${String(hoy.getDate()).padStart(2, '0')}`;
+  doc.save(`Herramienta_${(S.sesion.usuario || 'lista').replace(/[^\w.-]/g, '_')}_${f}${completa ? '_completa' : ''}.pdf`);
+}
+</script>
+</body>
+</html>

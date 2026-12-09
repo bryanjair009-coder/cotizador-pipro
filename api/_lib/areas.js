@@ -52,7 +52,7 @@ export const folioVisiblePara = (rol, area) => esAdminDeArea(rol) || FOLIO_ABIER
 /* Tablas con columna `area`: se filtran al leer y se estampan al escribir.
    `usuarios` también la tiene, pero no pasa por db.js — la gobierna
    usuarios.js, que necesita reglas propias. */
-export const TABLAS_POR_AREA = new Set(['proyectos', 'incidencias']);
+export const TABLAS_POR_AREA = new Set(['proyectos', 'incidencias', 'herramientas']);
 
 /* Qué cuentas puede crear cada administrador.
    El de Servicio no puede fabricar un `admin` ni un `usuario`: el primero

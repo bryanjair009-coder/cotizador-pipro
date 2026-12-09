@@ -550,12 +550,12 @@ GD.sesion = {
    cotizador.html sólo porque ahí vive el panel de incidencias; ese archivo se
    recorta solo al arrancar. */
 const MODULOS_POR_ROL = {
-  tecnico:        ['incidencias.html'],
+  tecnico:        ['incidencias.html', 'herramienta.html'],
   admin_servicio: ['cotizador.html'],
 };
 
 const EXPLICACION = {
-  tecnico:        'Tu cuenta es de <b>técnico</b>: tu acceso es el <b>Control de incidencias</b>.',
+  tecnico:        'Tu cuenta es de <b>técnico</b>: tu acceso es el <b>Control de incidencias</b> y el <b>Control de herramienta</b>.',
   admin_servicio: 'Tu cuenta administra las <b>incidencias de tu área</b>: ése es tu acceso.',
 };
 

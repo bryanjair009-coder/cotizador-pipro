@@ -660,6 +660,29 @@ genera siempre los 5 archivos cuando hay material.
   **código** (columna D) va solo. Las dos cosas salen de la misma lista para
   que no se desparejen.
 
+## Control de herramienta (herramienta.html, 2026-12)
+
+- **Migración: `SUPABASE_HERRAMIENTA.sql`, correr ANTES de desplegar.** Tabla
+  `herramientas` (usuario, area, concepto, cantidad entera 1–100000).
+- Módulo del grupo «Operación», roles `admin`, `usuario` y `tecnico` (el
+  técnico lo tiene también en `MODULOS_POR_ROL` de gd-ui.js).
+- Cada persona da de alta, corrige la cantidad y da de baja **lo suyo**. Un
+  concepto repetido (sin distinguir mayúsculas, acentos ni espacios) ofrece
+  sumar la cantidad en vez de duplicar el renglón.
+- En `api/db.js` es `propio` en select/upsert/delete. A diferencia de las
+  incidencias está en `EDITA_LO_PROPIO`: el no administrador SÍ puede mandar
+  `id`, pero el servidor comprueba antes que cada id exista y sea suyo y de
+  su área (un id inventado también se rechaza: adelantaría la secuencia). Al
+  borrar se le añade `usuario=eq.<sesión>` al filtro.
+- La pantalla pide `usuario=eq.<yo>` explícito: al administrador del área el
+  servidor le devolvería la herramienta de todos.
+- **PDF** (jsPDF, Latin-1 vía `txt()`): responsable impreso (nombre de la
+  cuenta), renglones a mano para **folio de proyecto, fecha y nombre del
+  proyecto**, tabla # · Concepto · Cantidad · Salida · Regreso (las dos
+  últimas vacías, para marcar a mano), total y firmas. Dos botones:
+  «Imprimir lo que llevo al proyecto…» (ventana para elegir conceptos y
+  cantidad, que no puede pasar de lo registrado) e «Imprimir toda la lista».
+
 ## Isométrico (isometrico.html, 2026-10)
 
 - Se traza sobre los tres ejes isométricos (6 direcciones) en SVG. El dibujo es
